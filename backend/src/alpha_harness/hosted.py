@@ -21,6 +21,7 @@ from starlette.datastructures import MutableHeaders
 from starlette.requests import HTTPConnection, Request
 from starlette.responses import HTMLResponse, JSONResponse, PlainTextResponse, RedirectResponse
 
+from . import slim
 from .config import PUBLIC_HOST, Settings
 from .sealing import load_or_create_key
 
@@ -35,6 +36,7 @@ COOKIE = "__Host-alpha-harness"
 COOKIE_SECONDS = 30 * 24 * 3600
 LOGIN_PATH = "/login"
 HEALTH_PATH = "/healthz"
+STORAGE_PATH = "/api/hosted/storage"
 BODY_MAX = 4096
 #: Wrong passwords are answered one at a time, this slowly, so guessing is hopeless.
 WRONG_SECONDS = 1.0
@@ -106,6 +108,8 @@ class Gate:
         elif path == LOGIN_PATH:
             response = await self.login(Request(scope, receive), allowed)
             await response(scope, receive, guarded)
+        elif allowed and path == STORAGE_PATH:
+            await JSONResponse(slim.storage(Settings()))(scope, receive, guarded)
         elif allowed:
             await self.app(scope, receive, guarded)
         elif path.startswith("/api"):
@@ -189,6 +193,7 @@ def main() -> None:
                 "redeploy would erase the BRAIN sign-in and the Alphas."
             )
     settings.ensure_data_dir()
+    slim.start()
 
     from .main import app
 
