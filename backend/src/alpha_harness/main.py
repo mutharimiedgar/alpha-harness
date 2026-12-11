@@ -55,6 +55,7 @@ from .api import (
 from .api.auth import Session
 from .api.deps import install_exception_handlers
 from .api.update import stop_server
+from .config import ALLOWED_HOSTS, PUBLIC_HOST
 from .schemas import Out
 from .state import AppState
 
@@ -136,7 +137,7 @@ def create_app() -> FastAPI:
     page_seen = asyncio.Event()
     app.state.page_seen = page_seen
 
-    app.add_middleware(TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1"])
+    app.add_middleware(TrustedHostMiddleware, allowed_hosts=ALLOWED_HOSTS)
 
     @app.middleware("http")
     async def require_client_header(request: Request, call_next: Any) -> Any:
@@ -147,7 +148,17 @@ def create_app() -> FastAPI:
         (same-origin from the Vite proxy, none from a typed URL). The custom header covers
         writes from clients that send no Sec-Fetch-Site.
         """
-        if request.headers.get("sec-fetch-site", "none") not in {"same-origin", "none"}:
+        # A hosted copy is reached by links too. Only the page itself: it spends nothing.
+        linked = (
+            bool(PUBLIC_HOST)
+            and request.method == "GET"
+            and request.headers.get("sec-fetch-dest") == "document"
+            and not request.url.path.startswith("/api")
+        )
+        if not linked and request.headers.get("sec-fetch-site", "none") not in {
+            "same-origin",
+            "none",
+        }:
             return JSONResponse(
                 {"detail": {"code": "forbidden", "message": "Requests must come from the app."}},
                 status_code=403,

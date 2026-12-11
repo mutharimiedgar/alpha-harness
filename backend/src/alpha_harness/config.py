@@ -9,10 +9,21 @@ import os
 from dataclasses import dataclass
 from pathlib import Path
 
-ALLOWED_ORIGINS = frozenset({"http://localhost:5173", "http://127.0.0.1:5173"})
+#: The public host name when run as a server (:mod:`alpha_harness.hosted`), else empty.
+PUBLIC_HOST = (
+    os.environ.get("ALPHA_HARNESS_PUBLIC_HOST") or os.environ.get("RAILWAY_PUBLIC_DOMAIN") or ""
+)
+
+ALLOWED_ORIGINS = frozenset(
+    {"http://localhost:5173", "http://127.0.0.1:5173"}
+    | ({f"https://{PUBLIC_HOST}"} if PUBLIC_HOST else set())
+)
+ALLOWED_HOSTS = ["localhost", "127.0.0.1", *([PUBLIC_HOST] if PUBLIC_HOST else [])]
 
 
-DATA_DIR = Path.home().joinpath(".alpha-harness").resolve()
+DATA_DIR = Path(
+    os.environ.get("ALPHA_HARNESS_DATA_DIR") or Path.home() / ".alpha-harness"
+).resolve()
 PRIVATE_DIR_MODE = 0o777 if os.name == "nt" else 0o700
 
 
